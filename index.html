@@ -425,6 +425,8 @@ pre{background:var(--bg);border-radius:12px;padding:18px;white-space:pre-wrap;fo
 <style>
 .tour{position:fixed;inset:0;z-index:60}
 .tour[hidden]{display:none}
+html.touring,html.touring body{overflow:hidden;overscroll-behavior:none}
+.tour{touch-action:none}
 .spot{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(4,6,9,.72);outline:2px solid var(--acc);outline-offset:4px;transition:all .45s cubic-bezier(.2,.9,.25,1);pointer-events:none}
 .tip{position:fixed;width:min(380px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.45);transition:top .45s cubic-bezier(.2,.9,.25,1),left .45s cubic-bezier(.2,.9,.25,1),opacity .25s}
 .tip .cnt{font-size:12.5px;color:var(--acc);font-weight:600}
@@ -687,11 +689,11 @@ function tourGo(i){
  if(i<0)return;if(i>=STEPS.length){tourEnd();return}
  TOUR={i};const [v,sel,t,b]=STEPS[i];
  const show=()=>{const el=document.querySelector(sel);if(!el){tourGo(i+1);return}
-  el.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});
+  el.scrollIntoView({block:el.offsetHeight>innerHeight*.7?'start':'center',behavior:RM?'auto':'smooth'});
   setTimeout(()=>place(el),RM?0:420);
   $('tip').innerHTML=`<div class="cnt">Step ${i+1} of ${STEPS.length}</div><h3>${t}</h3><p>${b}</p><div class="pg">${STEPS.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</div><div class="bt">${i?'<button id="tb">Back</button>':''}<button class="nx" id="tn">${i===STEPS.length-1?'Finish':'Next'}</button><button class="sk" id="ts">Skip tour</button></div>`;
   $('tb')&&($('tb').onclick=()=>tourGo(i-1));$('tn').onclick=()=>tourGo(i+1);$('ts').onclick=tourEnd;setTimeout(()=>$('tn').focus({preventScroll:true}),50)};
- $('tour').hidden=false;closeDrawer();closeSheet();
+ $('tour').hidden=false;document.documentElement.classList.add('touring');closeDrawer();closeSheet();
  if(S.v!==v){location.hash=v;setTimeout(show,300)}else show();
 }
 function place(el){if(!TOUR)return;const r=el.getBoundingClientRect(),pad=6,sp=$('spot'),tp=$('tip');
@@ -699,11 +701,13 @@ function place(el){if(!TOUR)return;const r=el.getBoundingClientRect(),pad=6,sp=$
  Object.assign(sp.style,{left:(r.left-pad)+'px',top:top+'px',width:(r.width+pad*2)+'px',height:hh+'px'});
  const tw=tp.offsetWidth,th=tp.offsetHeight;let y=top+hh+14;if(y+th>innerHeight-8)y=top-th-14;if(y<8)y=Math.min(innerHeight-th-16,top+24);
  let x=Math.min(Math.max(16,r.left+r.width/2-tw/2),innerWidth-tw-16);tp.style.left=x+'px';tp.style.top=y+'px'}
-function tourEnd(){TOUR=null;$('tour').hidden=true;try{localStorage.setItem('pod-tour','1')}catch(e){}}
+function tourEnd(){TOUR=null;$('tour').hidden=true;document.documentElement.classList.remove('touring');try{localStorage.setItem('pod-tour','1')}catch(e){}}
 addEventListener('resize',()=>{if(TOUR){const el=document.querySelector(STEPS[TOUR.i][1]);el&&place(el)}});
 addEventListener('scroll',()=>{if(TOUR){const el=document.querySelector(STEPS[TOUR.i][1]);el&&place(el)}},{passive:true});
 document.addEventListener('keydown',e=>{if(!TOUR)return;if(e.key==='Escape')tourEnd();if(e.key==='ArrowRight')tourGo(TOUR.i+1);if(e.key==='ArrowLeft')tourGo(TOUR.i-1)});
 $('tourBtn').onclick=()=>tourGo(0);
+['wheel','touchmove'].forEach(ev=>document.addEventListener(ev,e=>{if(TOUR&&!e.target.closest('#tip'))e.preventDefault()},{passive:false}));
+document.addEventListener('keydown',e=>{if(TOUR&&[' ','PageDown','PageUp','ArrowDown','ArrowUp','Home','End'].includes(e.key)&&!e.target.closest('#tip'))e.preventDefault()});
 window.addEventListener('hashchange',route);
 const start=d=>{if(d&&d.ver===6&&d.S){S={...S,...d.S};C=d.C||C;CR=d.CR||CR}route();let seen=false;try{seen=!!localStorage.getItem('pod-tour')}catch(e){}if(!seen&&!(d&&d.ver))setTimeout(()=>tourGo(0),1200)};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
